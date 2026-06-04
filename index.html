@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Emergency Evacuation Path Planner</title>
+    <!-- Material Icons & Google Fonts link -->
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top System Bar -->
+    <header>
+        <div class="logo-container">
+            <span class="material-symbols-outlined" style="color: var(--color-primary); font-size: 28px;">safety_check</span>
+            <span class="logo-text">EVAC_CORE_AI</span>
+            <span class="badge">MISSION CONTROL v2.0</span>
+        </div>
+        
+        <div class="system-status">
+            <div class="status-indicator">
+                <div class="status-dot" id="system-status-dot"></div>
+                <span id="system-status-text">SYSTEM ACTIVE // PROTOCOL ALPHA</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <!-- Sidebar Navigation & Control Panel -->
+        <aside class="sidebar">
+            <div class="glass-panel">
+                <h3 class="section-title">Evacuation Target</h3>
+                
+                <div class="control-group">
+                    <label class="control-label" for="start-room-select">START_NODE</label>
+                    <select id="start-room-select">
+                        <!-- Populated by script.js -->
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label class="control-label" for="target-exit-select">TARGET_EXIT</label>
+                    <select id="target-exit-select">
+                        <option value="AUTO">AUTO_SELECT (BEST EXIT)</option>
+                        <option value="Exit1">EXIT 1 (LOBBY EAST)</option>
+                        <option value="Exit2">EXIT 2 (SOUTH STAIRWELL)</option>
+                        <option value="Exit3">EXIT 3 (WEST LOADING DOCK)</option>
+                        <option value="Exit4">EXIT 4 (NORTH SERVICE RAMP)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="glass-panel">
+                <h3 class="section-title">ALGORITHM_SELECT</h3>
+                <div class="control-group">
+                    <label class="control-label" for="algo-select">SOLVER_ENGINE</label>
+                    <select id="algo-select">
+                        <option value="ASTAR">A* SEARCH (SAFETY-AWARE)</option>
+                        <option value="UCS">UCS ENGINE (SHORTEST DISTANCE)</option>
+                        <option value="BFS">BFS SOLVER (FEWEST ROOMS)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label class="control-label" for="speed-slider">SIMULATION_SPEED</label>
+                    <input type="range" id="speed-slider" min="100" max="1500" value="600" step="50">
+                    <div style="display:flex; justify-content:space-between; font-size:10px; font-family:var(--font-mono); margin-top:4px;">
+                        <span>FAST</span>
+                        <span>SLOW</span>
+                    </div>
+                </div>
+
+                <button class="btn-primary" id="compute-btn" style="width: 100%; margin-top: 8px;">
+                    <span class="material-symbols-outlined">directions_run</span>
+                    COMPUTE SAFE PATH
+                </button>
+            </div>
+
+            <div class="glass-panel" style="margin-top: auto;">
+                <button class="btn-secondary" id="reset-btn" style="width: 100%;">
+                    <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; margin-right:4px;">restart_alt</span>
+                    RESET SIMULATOR
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard Stage -->
+        <main class="dashboard-stage">
+            <div class="dashboard-row">
+                <!-- Real-Time Map Panel -->
+                <section class="glass-panel col-8 map-container" style="position: relative;">
+                    <div class="panel-header">
+                        <span class="panel-title-text">
+                            <span class="material-symbols-outlined" style="color:var(--color-primary)">grid_view</span>
+                            TACTICAL BUILDING OVERLAY (LEVEL 1)
+                        </span>
+                        <div style="display:flex; gap: 8px;">
+                            <span class="badge" style="background:rgba(239, 68, 68, 0.1); color:var(--color-danger); border-color:rgba(239, 68, 68, 0.2);">
+                                CLICK ROOM TO BLOCK
+                            </span>
+                            <span class="badge" style="background:rgba(14, 165, 233, 0.1); color:var(--color-accent-blue); border-color:rgba(14, 165, 233, 0.2);">
+                                HOVER FOR DETAILS
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="map-viewport">
+                        <svg id="map-svg" class="svg-canvas">
+                            <!-- Rendered dynamically by script.js -->
+                        </svg>
+                        
+                        <!-- Dynamic Context menu for editing hazard rating -->
+                        <div class="room-context-overlay" id="room-context-panel">
+                            <div class="room-context-header">
+                                <span id="context-room-title" style="font-weight:700; font-family:var(--font-mono); font-size:12px;">ROOM X</span>
+                                <span class="material-symbols-outlined room-context-close" id="context-close-btn" style="font-size:16px;">close</span>
+                            </div>
+                            <div class="control-group">
+                                <label class="control-label" for="context-hazard-slider">HAZARD LEVEL: <span id="context-hazard-val" style="color:var(--color-warning)">5</span>/10</label>
+                                <input type="range" id="context-hazard-slider" min="1" max="10" value="5">
+                            </div>
+                            <div class="control-group">
+                                <label class="control-label" for="context-blocked-checkbox">
+                                    <input type="checkbox" id="context-blocked-checkbox" style="vertical-align:middle; margin-right:6px;">
+                                    BLOCK ROOM
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Metrics & Stats -->
+                <section class="glass-panel col-4" style="display:flex; flex-direction:column; gap:16px;">
+                    <div class="panel-header">
+                        <span class="panel-title-text">
+                            <span class="material-symbols-outlined" style="color:var(--color-accent-blue)">monitoring</span>
+                            SYSTEM METRICS
+                        </span>
+                    </div>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <span class="control-label">THREAT_LEVEL</span>
+                            <span class="metric-val" id="metric-threat">NOMINAL</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="control-label">AVG_HAZARD</span>
+                            <span class="metric-val" id="metric-hazard">2.3</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="control-label">BLOCKED_ROOMS</span>
+                            <span class="metric-val danger" id="metric-blocked">2</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="control-label">ACTIVE_EXITS</span>
+                            <span class="metric-val success" id="metric-exits">4/4</span>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel" style="flex: 1; padding: 12px; background: rgba(0,0,0,0.15);">
+                        <span class="control-label" style="display:block; margin-bottom:10px;">CONSTRAINT MONITOR (CSP)</span>
+                        <div id="csp-monitor-status" style="font-family:var(--font-mono); font-size:11px; padding: 8px; border-radius:4px; border: 1px dashed var(--color-border);">
+                            No calculations active. Start room A selected.
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="dashboard-row">
+                <!-- Search Result Detail -->
+                <section class="glass-panel col-8" style="display:flex; flex-direction:column; gap:12px;">
+                    <div class="panel-header">
+                        <span class="panel-title-text">
+                            <span class="material-symbols-outlined" style="color:var(--color-secondary)">route</span>
+                            CALCULATED PATHWAY
+                        </span>
+                        <div class="tabs" style="margin-bottom:0; border:none;" id="algo-tabs">
+                            <button class="tab-btn active" data-algo="ASTAR">A* Path</button>
+                            <button class="tab-btn" data-algo="UCS">UCS Path</button>
+                            <button class="tab-btn" data-algo="BFS">BFS Path</button>
+                        </div>
+                    </div>
+
+                    <div class="path-display" id="path-visual-display">
+                        <!-- Dynamic path flow cards -->
+                        <span style="color:rgba(255, 255, 255, 0.4); font-style:italic;">Click 'COMPUTE SAFE PATH' to initiate solver...</span>
+                    </div>
+
+                    <div style="display:flex; gap:16px; font-family:var(--font-mono); font-size:11px; color:rgba(255, 255, 255, 0.5)">
+                        <div>DISTANCE COST: <span id="path-dist-cost" style="color:white; font-weight:bold;">-</span></div>
+                        <div>SAFETY COST index: <span id="path-safety-cost" style="color:white; font-weight:bold;">-</span></div>
+                        <div>VERDICT: <span id="path-verdict" style="font-weight:bold;">STANDBY</span></div>
+                    </div>
+                </section>
+
+                <!-- Fire Hazard Predictions -->
+                <section class="glass-panel col-4" style="height:210px; display:flex; flex-direction:column;">
+                    <div class="panel-header" style="margin-bottom: 8px;">
+                        <span class="panel-title-text">
+                            <span class="material-symbols-outlined" style="color:var(--color-warning); font-size:18px;">local_fire_department</span>
+                            FIRE RISK PROBABILITY
+                        </span>
+                    </div>
+                    <div style="flex:1; overflow-y:auto;">
+                        <table class="data-table" id="hazard-table">
+                            <thead>
+                                <tr>
+                                    <th>ROOM</th>
+                                    <th>HAZARD INDEX</th>
+                                    <th>PROBABILITY</th>
+                                    <th>STATUS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Populated dynamically by script.js -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Terminal System Console Logs -->
+            <section class="glass-panel col-12" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="panel-header" style="padding-bottom: 4px; margin-bottom: 4px;">
+                    <span class="panel-title-text" style="font-size:12px;">
+                        <span class="material-symbols-outlined" style="font-size:16px; color:var(--color-accent-blue);">terminal</span>
+                        SOLVER_TRACE_CONSOLE
+                    </span>
+                    <span style="font-family:var(--font-mono); font-size:10px; color:rgba(255,255,255,0.3)">LOGGING: ACTIVE</span>
+                </div>
+                <div class="console-panel" id="console-log-output">
+                    <div class="console-line">
+                        <span class="console-timestamp">[09:44:00]</span>
+                        <span class="console-tag sys">[SYSTEM]</span>
+                        <span class="console-content">EVAC_CORE_AI initialized. Floor plan loaded successfully.</span>
+                    </div>
+                    <div class="console-line">
+                        <span class="console-timestamp">[09:44:01]</span>
+                        <span class="console-tag sys">[SYSTEM]</span>
+                        <span class="console-content">Default blocked rooms detected: Node D (Blocked), Node H (Danger).</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts import -->
+    <script src="script.js"></script>
+</body>
+</html>
